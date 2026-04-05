@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⏱️ مؤقت المغامرة</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #00f5ff;
+    --accent:  #ffdd00;
+    --success: #00ff88;
+    --danger:  #ff4444;
+    --pink:    #ff00aa;
+    --bg:      #07000f;
+    --panel:   rgba(0,245,255,0.05);
+    --border:  rgba(0,245,255,0.25);
+    --glow:    0 0 20px rgba(0,245,255,0.45);
+  }
+  * { box-sizing: border-box; margin:0; padding:0; }
+
+  body {
+    font-family: 'Tajawal', sans-serif;
+    background: var(--bg);
+    color: white;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 24px 16px 40px;
+    overflow-x: hidden;
+  }
+
+  /* Stars */
+  #stars { position:fixed; inset:0; z-index:0; pointer-events:none; }
+  .star { position:absolute; border-radius:50%; background:white;
+    animation: tw var(--d) ease-in-out infinite alternate; }
+  @keyframes tw { from{opacity:.05} to{opacity:.9} }
+  body::before {
+    content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background: repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.08) 3px,rgba(0,0,0,0.08) 6px);
+  }
+
+  /* Layout */
+  #app { position:relative; z-index:1; width:100%; max-width:560px; display:flex; flex-direction:column; align-items:center; gap:22px; }
+
+  h1.title {
+    font-family:'Press Start 2P', monospace;
+    font-size: clamp(11px,2.5vw,16px);
+    color: var(--primary);
+    text-shadow: var(--glow), 0 0 40px rgba(0,245,255,0.3);
+    letter-spacing:2px; text-align:center; line-height:2;
+  }
+
+  /* Shape selector */
+  .shape-selector {
+    display:flex; gap:10px; flex-wrap:wrap; justify-content:center;
+  }
+  .shape-btn {
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    padding:12px 16px; border-radius:14px;
+    border:2px solid rgba(0,245,255,0.2);
+    background: rgba(0,245,255,0.04);
+    cursor:pointer; transition:all 0.2s;
+    font-family:'Tajawal',sans-serif; font-size:13px; font-weight:700; color:rgba(255,255,255,0.6);
+    min-width:90px;
+  }
+  .shape-btn .icon { font-size:32px; line-height:1; }
+  .shape-btn:hover { border-color:rgba(0,245,255,0.5); color:white; transform:scale(1.05); }
+  .shape-btn.active {
+    border-color:var(--accent); color:var(--accent);
+    background:rgba(255,221,0,0.08);
+    box-shadow: 0 0 18px rgba(255,221,0,0.3);
+  }
+
+  /* Timer display area */
+  #timer-display {
+    width:100%; min-height:220px;
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+  }
+
+  /* ===== HOURGLASS ===== */
+  #hourglass-wrap { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  #hourglass-svg { filter: drop-shadow(0 0 16px rgba(0,245,255,0.5)); }
+
+  /* ===== CLOCK ===== */
+  #clock-wrap { display:flex; flex-direction:column; align-items:center; gap:16px; }
+  #clock-svg { filter: drop-shadow(0 0 20px rgba(0,245,255,0.6)); }
+
+  /* ===== CAT ===== */
+  #cat-wrap { display:flex; flex-direction:column; align-items:center; gap:12px; width:100%; }
+  #cat-track {
+    width:100%; height:80px;
+    background:rgba(0,245,255,0.03); border:1px solid rgba(0,245,255,0.15); border-radius:12px;
+    position:relative; overflow:hidden;
+  }
+  #cat-ground {
+    position:absolute; bottom:0; left:0; right:0; height:3px;
+    background:linear-gradient(90deg,rgba(0,245,255,0.3),rgba(255,0,170,0.3));
+  }
+  #cat-sprite {
+    position:absolute; bottom:3px; font-size:36px;
+    transition: left 0.1s linear;
+    filter: drop-shadow(0 0 8px rgba(255,221,0,0.6));
+  }
+  /* Pixel dust particles */
+  .dust { position:absolute; bottom:3px; font-size:10px; opacity:0; animation:dustFly 0.5s ease-out forwards; }
+  @keyframes dustFly { 0%{opacity:1;transform:translateY(0)} 100%{opacity:0;transform:translateY(-20px) translateX(-10px)} }
+
+  /* Progress bar (shared) */
+  #progress-wrap { width:100%; }
+  #progress-track {
+    width:100%; height:18px; border-radius:10px;
+    background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1);
+    overflow:hidden; position:relative;
+  }
+  #progress-fill {
+    height:100%; border-radius:10px;
+    background:linear-gradient(90deg,var(--primary),var(--pink));
+    box-shadow:0 0 12px rgba(0,245,255,0.6);
+    transition:width 0.5s linear, background 0.5s;
+    width:100%;
+  }
+  #progress-fill.danger { background:linear-gradient(90deg,#ff4444,#ff8800); box-shadow:0 0 12px rgba(255,68,68,0.8); }
+
+  /* Digital time display */
+  #digital-time {
+    font-family:'Press Start 2P',monospace;
+    font-size:clamp(28px,7vw,52px);
+    color:var(--primary);
+    text-shadow: var(--glow), 0 0 40px rgba(0,245,255,0.4);
+    letter-spacing:4px;
+    transition:color 0.3s;
+  }
+  #digital-time.danger { color:var(--danger); text-shadow:0 0 20px rgba(255,68,68,0.8),0 0 40px rgba(255,68,68,0.4); animation:blink 0.5s ease-in-out infinite alternate; }
+  @keyframes blink { from{opacity:1} to{opacity:0.4} }
+
+  /* Controls */
+  .controls { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .ctrl-btn {
+    padding:12px 24px; border-radius:10px;
+    border:2px solid var(--primary);
+    background:rgba(0,245,255,0.1);
+    color:var(--primary); font-family:'Tajawal',sans-serif;
+    font-size:17px; font-weight:700; cursor:pointer;
+    transition:all 0.15s; box-shadow:var(--glow);
+  }
+  .ctrl-btn:hover { background:rgba(0,245,255,0.22); transform:scale(1.04); }
+  .ctrl-btn:active { transform:scale(0.96); }
+  .ctrl-btn.start { border-color:var(--success); color:var(--success); background:rgba(0,255,136,0.1); box-shadow:0 0 20px rgba(0,255,136,0.3); }
+  .ctrl-btn.pause { border-color:var(--accent); color:var(--accent); background:rgba(255,221,0,0.1); box-shadow:0 0 20px rgba(255,221,0,0.3); }
+  .ctrl-btn.reset { border-color:var(--pink); color:var(--pink); background:rgba(255,0,170,0.1); box-shadow:0 0 20px rgba(255,0,170,0.3); }
+
+  /* Time setter */
+  .setter-wrap {
+    display:flex; gap:12px; align-items:center; justify-content:center; flex-wrap:wrap;
+  }
+  .setter-box {
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+  }
+  .setter-label { font-size:12px; color:rgba(255,255,255,0.45); font-family:'Press Start 2P',monospace; letter-spacing:1px; }
+  .setter-row { display:flex; align-items:center; gap:0; }
+  .setter-btn {
+    width:34px; height:44px;
+    background:rgba(0,245,255,0.1); border:1px solid var(--border);
+    color:var(--primary); font-size:20px; cursor:pointer;
+    transition:all 0.1s; display:flex; align-items:center; justify-content:center;
+    font-weight:900;
+  }
+  .setter-btn:first-child { border-radius:8px 0 0 8px; }
+  .setter-btn:last-child  { border-radius:0 8px 8px 0; }
+  .setter-btn:hover { background:rgba(0,245,255,0.22); }
+  .setter-btn:active { transform:scale(0.92); }
+  .setter-val {
+    width:60px; height:44px;
+    background:rgba(0,0,0,0.3); border-top:1px solid var(--border); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Press Start 2P',monospace; font-size:18px; color:white;
+    letter-spacing:2px;
+  }
+
+  /* Finish overlay */
+  #finish-overlay {
+    display:none; position:fixed; inset:0; z-index:500;
+    background:rgba(7,0,15,0.92);
+    flex-direction:column; align-items:center; justify-content:center; gap:20px;
+    animation:fadeIn 0.4s ease;
+  }
+  #finish-overlay.show { display:flex; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  .finish-icon { font-size:80px; animation:bounce 0.8s ease-in-out infinite alternate; }
+  @keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-18px)} }
+  .finish-text {
+    font-family:'Press Start 2P',monospace;
+    font-size:clamp(14px,3vw,20px);
+    color:var(--accent); text-shadow:0 0 30px rgba(255,221,0,0.8);
+    text-align:center; line-height:2;
+  }
+  .finish-sub { font-size:16px; color:rgba(255,255,255,0.6); }
+
+  /* Panel card */
+  .card {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:14px; padding:20px; width:100%;
+    box-shadow:var(--glow), inset 0 0 30px rgba(0,245,255,0.02);
+  }
+  .card-title {
+    font-family:'Press Start 2P',monospace; font-size:9px;
+    color:rgba(0,245,255,0.5); letter-spacing:2px; margin-bottom:14px; text-align:center;
+  }
+
+  /* Confetti canvas */
+  #confetti { position:fixed; inset:0; z-index:400; pointer-events:none; }
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="stars"></div>
+<div id="finish-overlay">
+  <div class="finish-icon" id="finish-icon">⏰</div>
+  <div class="finish-text">انتهى الوقت!</div>
+  <div class="finish-sub">أحسنتِ! 🎉</div>
+  <button class="ctrl-btn reset" onclick="closeFinish()" style="margin-top:8px;">✕ إغلاق</button>
+</div>
+
+<div id="app">
+  <h1 class="title">⏱ مؤقت<br>المغامرة</h1>
+
+  <!-- Shape selector -->
+  <div class="card">
+    <div class="card-title">▶ اختاري الشكل</div>
+    <div class="shape-selector">
+      <div class="shape-btn active" data-shape="hourglass" onclick="setShape('hourglass',this)">
+        <span class="icon">⏳</span>ساعة رملية
+      </div>
+      <div class="shape-btn" data-shape="clock" onclick="setShape('clock',this)">
+        <span class="icon">🕐</span>ساعة مؤقت
+      </div>
+      <div class="shape-btn" data-shape="cat" onclick="setShape('cat',this)">
+        <span class="icon">🐱</span>قطة تركض
+      </div>
+    </div>
+  </div>
+
+  <!-- Time setter -->
+  <div class="card">
+    <div class="card-title">▶ اضبطي الوقت</div>
+    <div class="setter-wrap">
+      <div class="setter-box">
+        <div class="setter-label">دقائق</div>
+        <div class="setter-row">
+          <button class="setter-btn" onclick="adjTime('min',-1)">−</button>
+          <div class="setter-val" id="set-min">05</div>
+          <button class="setter-btn" onclick="adjTime('min',1)">+</button>
+        </div>
+      </div>
+      <div style="font-family:'Press Start 2P',monospace;font-size:22px;color:rgba(255,255,255,0.3);padding-top:18px;">:</div>
+      <div class="setter-box">
+        <div class="setter-label">ثواني</div>
+        <div class="setter-row">
+          <button class="setter-btn" onclick="adjTime('sec',-5)">−</button>
+          <div class="setter-val" id="set-sec">00</div>
+          <button class="setter-btn" onclick="adjTime('sec',5)">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Visual timer -->
+  <div class="card">
+    <div id="timer-display">
+      <!-- Hourglass -->
+      <div id="hourglass-wrap">
+        <svg id="hourglass-svg" width="120" height="180" viewBox="0 0 120 180">
+          <defs>
+            <clipPath id="top-clip"><rect x="18" y="10" width="84" height="75"/></clipPath>
+            <clipPath id="bot-clip"><rect x="18" y="95" width="84" height="75"/></clipPath>
+            <linearGradient id="sandG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffcc00"/>
+              <stop offset="100%" stop-color="#ff8800"/>
+            </linearGradient>
+            <linearGradient id="glassG" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="rgba(0,245,255,0.4)"/>
+              <stop offset="100%" stop-color="rgba(0,245,255,0.1)"/>
+            </linearGradient>
+          </defs>
+          <!-- Frame -->
+          <rect x="10" y="5" width="100" height="12" rx="4" fill="rgba(0,245,255,0.3)" stroke="#00f5ff" stroke-width="1.5"/>
+          <rect x="10" y="163" width="100" height="12" rx="4" fill="rgba(0,245,255,0.3)" stroke="#00f5ff" stroke-width="1.5"/>
+          <!-- Glass shape top -->
+          <path d="M18,17 L102,17 L62,88 L58,88 Z" fill="url(#glassG)" stroke="#00f5ff" stroke-width="1.5"/>
+          <!-- Glass shape bottom -->
+          <path d="M58,92 L62,92 L102,163 L18,163 Z" fill="url(#glassG)" stroke="#00f5ff" stroke-width="1.5"/>
+          <!-- Sand top (fill shrinks) -->
+          <clipPath id="top-clip2">
+            <path d="M18,17 L102,17 L62,88 L58,88 Z"/>
+          </clipPath>
+          <rect id="sand-top" x="10" y="17" width="100" height="71" fill="url(#sandG)" clip-path="url(#top-clip2)" opacity="0.85"/>
+          <!-- Sand bottom (fill grows) -->
+          <clipPath id="bot-clip2">
+            <path d="M58,92 L62,92 L102,163 L18,163 Z"/>
+          </clipPath>
+          <rect id="sand-bot" x="10" y="163" width="100" height="0" fill="url(#sandG)" clip-path="url(#bot-clip2)" transform="translate(0,0)" opacity="0.85"/>
+          <!-- Trickle -->
+          <rect id="trickle" x="59" y="87" width="2" height="8" fill="#ffcc00" opacity="0.7">
+            <animate attributeName="opacity" values="0.7;0.2;0.7" dur="0.6s" repeatCount="indefinite"/>
+          </rect>
+          <!-- Shine -->
+          <path d="M25,22 Q40,30 38,55" stroke="rgba(255,255,255,0.25)" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Clock (hidden initially) -->
+      <div id="clock-wrap" style="display:none;">
+        <svg id="clock-svg" width="200" height="200" viewBox="0 0 200 200">
+          <defs>
+            <radialGradient id="clockBg" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="rgba(0,245,255,0.08)"/>
+              <stop offset="100%" stop-color="rgba(0,20,30,0.9)"/>
+            </radialGradient>
+          </defs>
+          <!-- Outer ring -->
+          <circle cx="100" cy="100" r="96" fill="none" stroke="rgba(0,245,255,0.15)" stroke-width="2"/>
+          <circle cx="100" cy="100" r="90" fill="url(#clockBg)" stroke="#00f5ff" stroke-width="2.5"/>
+          <!-- Tick marks -->
+          <g id="clock-ticks"></g>
+          <!-- Progress arc -->
+          <circle id="clock-arc" cx="100" cy="100" r="76"
+            fill="none" stroke="url(#arcGrad)" stroke-width="10"
+            stroke-dasharray="477.5" stroke-dashoffset="0"
+            stroke-linecap="round"
+            transform="rotate(-90 100 100)"/>
+          <defs>
+            <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#00f5ff"/>
+              <stop offset="100%" stop-color="#ff00aa"/>
+            </linearGradient>
+          </defs>
+          <!-- Hour hand -->
+          <line id="hour-hand" x1="100" y1="100" x2="100" y2="52" stroke="rgba(255,255,255,0.5)" stroke-width="3" stroke-linecap="round"/>
+          <!-- Minute hand -->
+          <line id="min-hand" x1="100" y1="100" x2="100" y2="38" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- Second hand -->
+          <line id="sec-hand" x1="100" y1="100" x2="100" y2="30" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+          <!-- Center dot -->
+          <circle cx="100" cy="100" r="5" fill="#00f5ff"/>
+          <circle cx="100" cy="100" r="2.5" fill="white"/>
+          <!-- Shine -->
+          <ellipse cx="78" cy="68" rx="12" ry="7" fill="rgba(255,255,255,0.06)" transform="rotate(-30 78 68)"/>
+        </svg>
+      </div>
+
+      <!-- Cat (hidden initially) -->
+      <div id="cat-wrap" style="display:none;">
+        <div id="cat-track">
+          <div id="cat-ground"></div>
+          <div id="cat-sprite">🐱</div>
+        </div>
+        <div id="cat-label" style="font-size:13px;color:rgba(255,255,255,0.4);font-family:'Press Start 2P',monospace;letter-spacing:1px;">GO!</div>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    <div id="progress-wrap" style="margin-top:16px;">
+      <div id="progress-track">
+        <div id="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Digital time -->
+    <div style="text-align:center;margin-top:14px;">
+      <div id="digital-time">05:00</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="ctrl-btn start" id="btn-start" onclick="startTimer()">▶ ابدئي</button>
+    <button class="ctrl-btn pause" id="btn-pause" onclick="pauseTimer()" style="display:none;">⏸ إيقاف</button>
+    <button class="ctrl-btn reset" onclick="resetTimer()">↺ إعادة</button>
+  </div>
+</div>
+
+<script>
+// ===== STARS =====
+const starsEl=document.getElementById('stars');
+for(let i=0;i<70;i++){
+  const s=document.createElement('div'); s.className='star';
+  const sz=Math.random()*2+0.5;
+  s.style.cssText=`width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${1.5+Math.random()*3}s;animation-delay:${Math.random()*3}s`;
+  starsEl.appendChild(s);
+}
+
+// ===== CLOCK TICKS =====
+const ticksG=document.getElementById('clock-ticks');
+for(let i=0;i<12;i++){
+  const ang=i*30; const rad=ang*Math.PI/180;
+  const r1=82,r2=i%3===0?72:78;
+  const x1=100+r1*Math.sin(rad), y1=100-r1*Math.cos(rad);
+  const x2=100+r2*Math.sin(rad), y2=100-r2*Math.cos(rad);
+  const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+  line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+  line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+  line.setAttribute('stroke',i%3===0?'rgba(0,245,255,0.7)':'rgba(0,245,255,0.3)');
+  line.setAttribute('stroke-width',i%3===0?'2':'1');
+  ticksG.appendChild(line);
+}
+
+// ===== AUDIO =====
+const AC=new(window.AudioContext||window.webkitAudioContext)();
+function tone(freq, dur, type, vol, delay){
+  try {
+    if(AC.state==='suspended') AC.resume();
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = type||'square';
+    o.frequency.value = freq;
+    const t = AC.currentTime + (delay||0);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol||0.2, t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t+(dur||0.1));
+    o.start(t); o.stop(t+(dur||0.1)+0.02);
+  } catch(e){}
+}
+function sndTick()  { tone(900, 0.05, 'sine', 0.12); }
+function sndStart() { tone(523,0.12,'square',0.2); setTimeout(()=>tone(784,0.15,'square',0.2),120); }
+function sndPause() { tone(400,0.12,'sawtooth',0.15); }
+function sndReset() { tone(300,0.15,'sine',0.15); }
+function sndWin() {
+  // Repeating alarm beep for 5 seconds (10 beeps, every 500ms)
+  let count = 0;
+  function beep() {
+    tone(880, 0.18, 'square', 0.35);
+    setTimeout(() => tone(880, 0.18, 'square', 0.35), 200);
+    count++;
+    if (count < 5) setTimeout(beep, 500);
+  }
+  beep();
+}
+function sndBeep()  { tone(1000,0.08,'square',0.2); }
+
+// ===== CONFETTI =====
+const confCanvas=document.getElementById('confetti');
+const confCtx=confCanvas.getContext('2d');
+let confParts=[];
+function launchConfetti(){
+  confCanvas.width=innerWidth;confCanvas.height=innerHeight;
+  confParts=[];
+  for(let i=0;i<140;i++) confParts.push({
+    x:Math.random()*innerWidth,y:-10,
+    vx:(Math.random()-0.5)*5,vy:Math.random()*4+2,
+    r:Math.random()*9+4,rot:Math.random()*Math.PI*2,rotV:(Math.random()-0.5)*0.2,
+    color:['#00f5ff','#ff00aa','#ffdd00','#00ff88','#ffffff'][Math.floor(Math.random()*5)],life:1
+  });
+  animConf();
+}
+function animConf(){
+  confCtx.clearRect(0,0,confCanvas.width,confCanvas.height);
+  confParts=confParts.filter(p=>p.life>0.01);
+  confParts.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.09;p.rot+=p.rotV;p.life-=0.006;
+    confCtx.save();confCtx.translate(p.x,p.y);confCtx.rotate(p.rot);
+    confCtx.globalAlpha=p.life;confCtx.fillStyle=p.color;
+    confCtx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);confCtx.restore();
+  });
+  if(confParts.length) requestAnimationFrame(animConf);
+  else confCtx.clearRect(0,0,confCanvas.width,confCanvas.height);
+}
+
+// ===== STATE =====
+let totalSecs=300, remainSecs=300, running=false, interval=null;
+let currentShape='hourglass';
+let setMin=5, setSec=0;
+
+// ===== SHAPE SWITCH =====
+function setShape(name,el){
+  currentShape=name;
+  document.querySelectorAll('.shape-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('hourglass-wrap').style.display=name==='hourglass'?'flex':'none';
+  document.getElementById('clock-wrap').style.display=name==='clock'?'flex':'none';
+  document.getElementById('cat-wrap').style.display=name==='cat'?'flex':'none';
+  updateVisuals();
+}
+
+// ===== TIME SETTER =====
+function adjTime(part,delta){
+  if(running) return;
+  if(part==='min'){ setMin=Math.max(0,Math.min(99,setMin+delta)); }
+  else { setSec=Math.max(0,Math.min(55,setSec+delta)); }
+  document.getElementById('set-min').textContent=pad(setMin);
+  document.getElementById('set-sec').textContent=pad(setSec);
+  totalSecs=setMin*60+setSec;
+  if(totalSecs===0) totalSecs=5;
+  remainSecs=totalSecs;
+  updateDigital();
+  updateVisuals();
+}
+function pad(n){ return String(n).padStart(2,'0'); }
+
+// ===== CONTROLS =====
+function startTimer(){
+  if(remainSecs<=0) return;
+  if(running) return;
+  if(AC.state==='suspended') AC.resume();
+  running=true;
+  document.getElementById('btn-start').style.display='none';
+  document.getElementById('btn-pause').style.display='inline-flex';
+  sndStart();
+  clearInterval(interval);
+  interval=setInterval(tick,1000);
+}
+function pauseTimer(){
+  running=false; clearInterval(interval);
+  document.getElementById('btn-start').style.display='inline-flex';
+  document.getElementById('btn-pause').style.display='none';
+  document.getElementById('btn-start').textContent='▶ استمري';
+  sndPause();
+}
+function resetTimer(){
+  running=false; clearInterval(interval);
+  remainSecs=totalSecs;
+  document.getElementById('btn-start').style.display='inline-flex';
+  document.getElementById('btn-pause').style.display='none';
+  document.getElementById('btn-start').textContent='▶ ابدئي';
+  document.getElementById('digital-time').classList.remove('danger');
+  document.getElementById('progress-fill').classList.remove('danger');
+  sndReset();
+  updateDigital();
+  updateVisuals();
+  // clear cat dust
+  document.querySelectorAll('.dust').forEach(d=>d.remove());
+}
+function closeFinish(){
+  document.getElementById('finish-overlay').classList.remove('show');
+  resetTimer();
+}
+
+// ===== TICK =====
+function tick(){
+  if(!running) return;
+  remainSecs--;
+
+  if(remainSecs>0 && remainSecs<=10){
+    sndBeep();
+  } else {
+    sndTick();
+  }
+
+  updateDigital();
+  updateVisuals();
+
+  if(remainSecs<=0){
+    clearInterval(interval); running=false;
+    sndWin(); launchConfetti();
+    document.getElementById('btn-start').style.display='inline-flex';
+    document.getElementById('btn-pause').style.display='none';
+    document.getElementById('btn-start').textContent='▶ ابدئي';
+    const icons={hourglass:'⌛',clock:'🕐',cat:'🐱'};
+    document.getElementById('finish-icon').textContent=icons[currentShape]||'⏰';
+    setTimeout(()=>{ document.getElementById('finish-overlay').classList.add('show'); },400);
+  }
+}
+
+// ===== UPDATE DIGITAL =====
+function updateDigital(){
+  const m=Math.floor(remainSecs/60), s=remainSecs%60;
+  document.getElementById('digital-time').textContent=pad(m)+':'+pad(s);
+  const isDanger=remainSecs<=10&&remainSecs>0;
+  document.getElementById('digital-time').classList.toggle('danger',isDanger);
+  document.getElementById('progress-fill').classList.toggle('danger',isDanger);
+}
+
+// ===== UPDATE VISUALS =====
+function updateVisuals(){
+  const pct = totalSecs>0 ? remainSecs/totalSecs : 1;
+  // Progress bar
+  document.getElementById('progress-fill').style.width=(pct*100)+'%';
+
+  if(currentShape==='hourglass') updateHourglass(pct);
+  else if(currentShape==='clock') updateClock(pct);
+  else if(currentShape==='cat') updateCat(pct);
+}
+
+// ===== HOURGLASS =====
+function updateHourglass(pct){
+  const topH=71*pct;
+  const botH=71*(1-pct);
+  document.getElementById('sand-top').setAttribute('height',topH);
+  // Sand bottom grows from bottom
+  const sb=document.getElementById('sand-bot');
+  sb.setAttribute('height',botH);
+  sb.setAttribute('y',163-botH);
+  // trickle visibility
+  document.getElementById('trickle').style.opacity=running?'0.8':'0';
+}
+
+// ===== CLOCK =====
+function updateClock(pct){
+  const circ=2*Math.PI*76;
+  const offset=circ*(1-pct);
+  document.getElementById('clock-arc').setAttribute('stroke-dashoffset',offset);
+
+  // Hands based on remaining time
+  const elapsed=totalSecs-remainSecs;
+  const totalMin=totalSecs/60;
+  const elapsedMin=elapsed/60;
+
+  // Second hand: 360° per minute
+  const secAngle=(elapsed%60)/60*360;
+  // Minute hand: 360° over full duration
+  const minAngle=(elapsedMin/Math.max(totalMin,1))*360;
+
+  setHand('sec-hand',secAngle);
+  setHand('min-hand',minAngle);
+  setHand('hour-hand',minAngle*0.5);
+
+  // Arc danger color
+  const arc=document.getElementById('clock-arc');
+  if(pct<=0.15){
+    arc.setAttribute('stroke','#ff4444');
+  } else {
+    arc.setAttribute('stroke','url(#arcGrad)');
+  }
+}
+function setHand(id,deg){
+  const rad=deg*Math.PI/180;
+  const el=document.getElementById(id);
+  const lens={['sec-hand']:70,['min-hand']:62,['hour-hand']:48};
+  const l=lens[id]||60;
+  const x2=100+l*Math.sin(rad), y2=100-l*Math.cos(rad);
+  el.setAttribute('x2',x2); el.setAttribute('y2',y2);
+}
+
+// ===== CAT =====
+let catFrame=0, catFrameTimer=null;
+const catFrames=['🐱','😺','🐱','😸'];
+function updateCat(pct){
+  const track=document.getElementById('cat-track');
+  const cat=document.getElementById('cat-sprite');
+  const trackW=track.offsetWidth-50;
+  // Cat moves right-to-left (rtl feel): starts right, ends left
+  const pos=trackW*(1-pct);
+  cat.style.left=pos+'px';
+  // Mirror when moving
+  cat.style.transform=pct<1?'scaleX(-1)':'scaleX(1)';
+
+  if(running){
+    // Animate cat face frames
+    clearTimeout(catFrameTimer);
+    catFrame=(catFrame+1)%catFrames.length;
+    cat.textContent=catFrames[catFrame];
+    catFrameTimer=setTimeout(()=>{},300);
+    // Dust particles
+    if(Math.random()>0.5) spawnDust(pos+48, track);
+  }
+  // Cat label
+  const label=document.getElementById('cat-label');
+  if(pct<=0){ label.textContent='وصلت! 🎉'; }
+  else if(!running){ label.textContent='جاهزة...'; }
+  else { label.textContent='تركض! 🏃'; }
+}
+function spawnDust(x, track){
+  const d=document.createElement('div');
+  d.className='dust';
+  d.textContent=['✦','·','*','∘'][Math.floor(Math.random()*4)];
+  d.style.left=x+'px';
+  d.style.color=['#00f5ff','#ffdd00','#ff00aa'][Math.floor(Math.random()*3)];
+  track.appendChild(d);
+  setTimeout(()=>d.remove(),600);
+}
+
+// ===== INIT =====
+updateDigital();
+updateVisuals();
+window.addEventListener('resize',()=>{ confCanvas.width=innerWidth;confCanvas.height=innerHeight; });
+</script>
+</body>
+</html>
